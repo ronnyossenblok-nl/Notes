@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NoteScribe</title>
+
+<!-- PWA / iOS Home Screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NoteScribe">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0e0c">
+
+<!-- iOS App Icon (inline SVG rendered as PNG via canvas trick below) -->
+<link rel="apple-touch-icon" id="appleTouchIcon">
+
+<!-- Splash / manifest inline -->
+<link rel="manifest" id="manifestLink">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e0c;
+    --paper: #f5f0e8;
+    --cream: #ede8de;
+    --gold: #c9a84c;
+    --gold-light: #e8d08a;
+    --rust: #b85c3a;
+    --moss: #4a6741;
+    --blue: #2d5a8e;
+    --muted: #7a736a;
+    --border: #d4cec4;
+    --shadow: rgba(15,14,12,0.12);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html { height: 100%; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100%;
+    min-height: -webkit-fill-available;
+    background-image: 
+      radial-gradient(ellipse at 20% 0%, rgba(201,168,76,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(45,90,142,0.06) 0%, transparent 60%);
+    overscroll-behavior-y: none;
+  }
+
+  /* ── Install Banner ── */
+  .install-banner {
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--ink);
+    color: white;
+    padding: 0.75rem 1.25rem;
+    padding-top: calc(0.75rem + var(--safe-top));
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  .install-banner.visible { display: flex; }
+  .install-banner .ib-icon { font-size: 1.5rem; flex-shrink: 0; }
+  .install-banner .ib-text { flex: 1; }
+  .install-banner .ib-text strong { display: block; font-size: 0.88rem; }
+  .install-banner .ib-close {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: white;
+    border-radius: 6px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image: 
+      radial-gradient(ellipse at 20% 0%, rgba(201,168,76,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(45,90,142,0.06) 0%, transparent 60%);
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+    padding-top: calc(1rem + var(--safe-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(245,240,232,0.95);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .logo-dot { color: var(--gold); }
+
+  .header-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── Layout ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.25rem;
+    padding-bottom: calc(1.25rem + var(--safe-bottom));
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 800px) {
+    .container { grid-template-columns: 1fr; padding: 1rem; padding-bottom: calc(1rem + var(--safe-bottom)); gap: 1rem; }
+  }
+
+  /* ── Card ── */
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    box-shadow: 0 2px 16px var(--shadow);
+  }
+
+  @media (min-width: 801px) {
+    .card { padding: 1.75rem; }
+  }
+
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--ink);
+  }
+  .card-title .icon { font-size: 1rem; }
+
+  /* ── Recording panel ── */
+  .rec-section { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* Timer */
+  .timer-display {
+    text-align: center;
+    padding: 2rem 1rem 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--cream);
+    position: relative;
+    overflow: hidden;
+  }
+  .timer-display::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 24px,
+      rgba(201,168,76,0.06) 24px, rgba(201,168,76,0.06) 25px
+    );
+    pointer-events: none;
+  }
+
+  .timer-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 3.5rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .timer-limit {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 99px;
+    margin-top: 1rem;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--rust));
+    border-radius: 99px;
+    width: 0%;
+    transition: width 1s linear;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.4rem;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+    min-height: 44px; /* Apple HIG touch target */
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+  }
+  .btn-primary:hover:not(:disabled) { background: #2a2720; }
+  .btn-record {
+    background: var(--rust);
+    color: white;
+    border-color: var(--rust);
+    font-size: 1.05rem;
+    padding: 0.85rem 2.2rem;
+    min-height: 52px;
+  }
+  .btn-record:hover:not(:disabled) { background: #9e4e30; }
+  .btn-record.recording {
+    background: #c0392b;
+    animation: pulse-btn 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-btn {
+    0%,100% { box-shadow: 0 0 0 0 rgba(192,57,43,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(192,57,43,0); }
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--border);
+  }
+  .btn-outline:hover:not(:disabled) { background: var(--cream); border-color: var(--muted); }
+  .btn-gold {
+    background: var(--gold);
+    color: white;
+    border-color: var(--gold);
+  }
+  .btn-gold:hover:not(:disabled) { background: #b8943e; }
+  .btn-green {
+    background: var(--moss);
+    color: white;
+    border-color: var(--moss);
+  }
+  .btn-green:hover:not(:disabled) { background: #3d5636; }
+
+  /* Language selector */
+  .lang-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .lang-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .lang-btn {
+    padding: 0.5rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.15s;
+    min-height: 38px;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .lang-btn.active {
+    background: var(--ink);
+    color: white;
+    border-color: var(--ink);
+  }
+  .lang-btn:hover:not(.active) { border-color: var(--muted); color: var(--ink); }
+
+  /* Status indicator */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    padding: 0.5rem 0;
+    min-height: 2rem;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+  .status-dot.active { background: #27ae60; animation: blink 1s ease infinite; }
+  .status-dot.processing { background: var(--gold); animation: blink 0.6s ease infinite; }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  /* Transcript area */
+  .transcript-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-height: 200px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 1rem;
+    background: var(--cream);
+    font-size: 0.875rem;
+    line-height: 1.7;
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .transcript-box:empty::before {
+    content: 'Transcript verschijnt hier tijdens de opname…';
+    color: var(--muted);
+    font-style: italic;
+  }
+  .transcript-segment {
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px dashed var(--border);
+  }
+  .transcript-segment:last-child { border-bottom: none; margin-bottom: 0; }
+  .seg-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--gold);
+    font-weight: 500;
+    margin-right: 0.4rem;
+  }
+
+  /* Meeting metadata */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .meta-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .meta-field label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .meta-field input, .meta-field select {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.875rem;
+    background: var(--cream);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .meta-field input:focus, .meta-field select:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(201,168,76,0.12);
+  }
+  .meta-field.full { grid-column: 1/-1; }
+
+  /* ── Right panel: Summary ── */
+  .side-panel { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .summary-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-height: 120px;
+    padding: 1rem;
+    background: var(--cream);
+    font-size: 0.875rem;
+    line-height: 1.7;
+    color: var(--ink);
+    white-space: pre-wrap;
+  }
+  .summary-box.empty::before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* Action items */
+  .action-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .action-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: white;
+    font-size: 0.835rem;
+    line-height: 1.5;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: none; } }
+  .action-check {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 0.15s;
+    appearance: none;
+    background: white;
+  }
+  .action-check:checked {
+    background: var(--moss);
+    border-color: var(--moss);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  .action-text { flex: 1; }
+  .action-assignee {
+    font-size: 0.72rem;
+    color: var(--blue);
+    font-weight: 500;
+    background: rgba(45,90,142,0.08);
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    margin-top: 0.2rem;
+    display: inline-block;
+  }
+  .action-placeholder {
+    font-size: 0.835rem;
+    color: var(--muted);
+    font-style: italic;
+    text-align: center;
+    padding: 1rem;
+  }
+
+  /* Export panel */
+  .export-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--ink);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    z-index: 999;
+    transition: transform 0.3s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- iOS Install Banner -->
+<div class="install-banner" id="installBanner">
+  <div class="ib-icon">📲</div>
+  <div class="ib-text">
+    <strong>Voeg toe aan beginscherm</strong>
+    Tik op <strong>Delen ↑</strong> → "Zet op beginscherm"
+  </div>
+  <button class="ib-close" onclick="dismissBanner()">✕</button>
+</div>
+
+<header>
+  <div class="logo">NoteScribe<span class="logo-dot">.</span></div>
+  <div class="header-meta" id="currentDate"></div>
+</header>
+
+<div class="container">
+  <!-- LEFT: Recording + Transcript -->
+  <div class="rec-section">
+
+    <!-- Meeting metadata -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> Vergadergegevens</div>
+      <div class="meta-grid">
+        <div class="meta-field full">
+          <label>Vergadertitel</label>
+          <input type="text" id="meetingTitle" placeholder="bijv. Sprint Review Q2 2026" />
+        </div>
+        <div class="meta-field">
+          <label>Aanwezig</label>
+          <input type="text" id="meetingAttendees" placeholder="bijv. Jan, Sarah, Tom" />
+        </div>
+        <div class="meta-field">
+          <label>Datum</label>
+          <input type="date" id="meetingDate" />
+        </div>
+        <div class="meta-field">
+          <label>Locatie / Link</label>
+          <input type="text" id="meetingLocation" placeholder="bijv. Boardroom A" />
+        </div>
+        <div class="meta-field full" style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+          <div class="meta-field" style="margin:0;">
+            <label>Begintijd</label>
+            <input type="time" id="meetingStart" style="width:100%;" />
+          </div>
+          <div class="meta-field" style="margin:0;">
+            <label>Eindtijd</label>
+            <input type="time" id="meetingEnd" style="width:100%;" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recorder -->
+    <div class="card">
+      <div class="card-title"><span class="icon">🎙️</span> Opname</div>
+
+      <!-- Language -->
+      <div class="lang-row" style="margin-bottom:1.25rem;">
+        <span class="lang-label">Taal:</span>
+        <button class="lang-btn active" data-lang="nl-NL" onclick="selectLang(this)">🇳🇱 Nederlands</button>
+        <button class="lang-btn" data-lang="en-US" onclick="selectLang(this)">🇬🇧 English</button>
+        <button class="lang-btn" data-lang="de-DE" onclick="selectLang(this)">🇩🇪 Deutsch</button>
+      </div>
+
+      <!-- Timer -->
+      <div class="timer-display">
+        <div class="timer-value" id="timerDisplay">00:00:00</div>
+        <div class="timer-limit">Max. 2 uur opname</div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+
+      <!-- Status -->
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Klaar om op te nemen</span>
+      </div>
+
+      <!-- Buttons -->
+      <div class="controls">
+        <button class="btn btn-record" id="btnRecord" onclick="toggleRecording()">⏺ Opnemen</button>
+        <button class="btn btn-outline" id="btnPause" onclick="togglePause()" disabled>⏸ Pauze</button>
+        <button class="btn btn-outline" id="btnStop" onclick="stopRecording()" disabled>⏹ Stop</button>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📝</span> Live Transcript</div>
+      <div class="transcript-box" id="transcriptBox"></div>
+      <div style="display:flex; gap:0.5rem; margin-top:1rem; flex-wrap:wrap;">
+        <button class="btn btn-gold" id="btnSummarize" onclick="generateSummary()" disabled>✨ Samenvatting genereren</button>
+        <button class="btn btn-outline" onclick="clearTranscript()" id="btnClear" disabled>🗑 Wissen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Summary + Actions + Export -->
+  <div class="side-panel">
+
+    <!-- Samenvatting -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📄</span> Samenvatting</div>
+      <div class="summary-box empty" id="summaryBox" data-placeholder="Genereer een samenvatting na de opname…"></div>
+    </div>
+
+    <!-- Actiepunten -->
+    <div class="card">
+      <div class="card-title"><span class="icon">✅</span> Actiepunten</div>
+      <div class="action-list" id="actionList">
+        <div class="action-placeholder" id="actionPlaceholder">Actiepunten verschijnen na de samenvatting</div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📤</span> Exporteren</div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:1rem; line-height:1.6;">
+        Exporteer de notulen als bestand. Open het daarna in GoodNotes of OneNote.
+      </p>
+      <div class="export-row">
+        <button class="btn btn-primary" onclick="exportPDF()" id="btnPDF" disabled>📄 PDF (GoodNotes)</button>
+        <button class="btn btn-outline" onclick="exportWord()" id="btnWord" disabled>📝 Word (OneNote)</button>
+        <button class="btn btn-outline" onclick="exportTxt()" id="btnTxt" disabled>📋 Tekst</button>
+      </div>
+      <p style="font-size:0.72rem; color:var(--muted); margin-top:0.75rem;">
+        💡 <strong>GoodNotes:</strong> Importeer de PDF via Files-app.<br>
+        💡 <strong>OneNote:</strong> Open het Word-bestand en kopieer naar OneNote.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──
+let mediaRecorder = null;
+let audioChunks = [];
+let recognition = null;
+let isRecording = false;
+let isPaused = false;
+let seconds = 0;
+let timerInterval = null;
+let selectedLang = 'nl-NL';
+let transcriptSegments = [];
+let fullTranscript = '';
+let summaryData = null;
+const MAX_SECONDS = 7200; // 2 hours
+
+// ── Init ──
+document.getElementById('currentDate').textContent = new Date().toLocaleDateString('nl-NL', {
+  weekday:'long', year:'numeric', month:'long', day:'numeric'
+});
+
+// Zet actuele datum en begintijd in de velden
+const today = new Date().toISOString().slice(0, 10);
+document.getElementById('meetingDate').value = today;
+const nowTime = new Date().toTimeString().slice(0, 5);
+document.getElementById('meetingStart').value = nowTime;
+
+function selectLang(btn) {
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedLang = btn.dataset.lang;
+  showToast('Taal ingesteld: ' + btn.textContent.trim());
+  if (isRecording) restartRecognition();
+}
+
+// ── Timer ──
+function formatTime(s) {
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const sec = String(s%60).padStart(2,'0');
+  return `${h}:${m}:${sec}`;
+}
+
+function startTimer() {
+  timerInterval = setInterval(() => {
+    if (!isPaused) {
+      seconds++;
+      document.getElementById('timerDisplay').textContent = formatTime(seconds);
+      document.getElementById('progressFill').style.width = (seconds/MAX_SECONDS*100) + '%';
+      if (seconds >= MAX_SECONDS) stopRecording();
+    }
+  }, 1000);
+}
+
+// ── Speech Recognition ──
+function startRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('⚠️ Spraakherkenning niet beschikbaar in deze browser. Gebruik Chrome.');
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = selectedLang;
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  let interimEl = null;
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        addTranscriptSegment(t.trim(), formatTime(seconds));
+        fullTranscript += ' ' + t.trim();
+        if (interimEl) { interimEl.remove(); interimEl = null; }
+      } else {
+        interim += t;
+      }
+    }
+    if (interim) {
+      if (!interimEl) {
+        interimEl = document.createElement('div');
+        interimEl.style.cssText = 'color:#aaa;font-style:italic;padding:0.25rem 0;font-size:0.85rem;';
+        document.getElementById('transcriptBox').appendChild(interimEl);
+      }
+      interimEl.textContent = '…' + interim;
+      document.getElementById('transcriptBox').scrollTop = 99999;
+    }
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error !== 'no-speech') console.warn('SR error:', e.error);
+  };
+
+  recognition.onend = () => {
+    if (isRecording && !isPaused) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  recognition.start();
+}
+
+function restartRecognition() {
+  if (recognition) { try { recognition.stop(); } catch(e){} }
+  setTimeout(startRecognition, 300);
+}
+
+function stopRecognitionClean() {
+  if (recognition) {
+    recognition.onend = null;
+    try { recognition.stop(); } catch(e){}
+    recognition = null;
+  }
+}
+
+// ── Transcript ──
+function addTranscriptSegment(text, timestamp) {
+  if (!text) return;
+  transcriptSegments.push({ text, timestamp });
+  const box = document.getElementById('transcriptBox');
+  const seg = document.createElement('div');
+  seg.className = 'transcript-segment';
+  seg.innerHTML = `<span class="seg-time">${timestamp}</span>${escHtml(text)}`;
+  box.appendChild(seg);
+  box.scrollTop = 99999;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function clearTranscript() {
+  if (!confirm('Transcript wissen?')) return;
+  transcriptSegments = []; fullTranscript = '';
+  document.getElementById('transcriptBox').innerHTML = '';
+  document.getElementById('summaryBox').textContent = '';
+  document.getElementById('summaryBox').classList.add('empty');
+  document.getElementById('actionList').innerHTML = '<div class="action-placeholder" id="actionPlaceholder">Actiepunten verschijnen na de samenvatting</div>';
+  summaryData = null;
+  setExportEnabled(false);
+}
+
+// ── Recording control ──
+async function toggleRecording() {
+  if (!isRecording) {
+    await startRecording();
+  } else {
+    stopRecording();
+  }
+}
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    audioChunks = [];
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.start(1000);
+
+    isRecording = true; isPaused = false;
+    startTimer();
+    startRecognition();
+
+    document.getElementById('btnRecord').textContent = '⏹ Stop opname';
+    document.getElementById('btnRecord').classList.add('recording');
+    document.getElementById('btnPause').disabled = false;
+    document.getElementById('btnStop').disabled = false;
+    document.getElementById('statusDot').className = 'status-dot active';
+    document.getElementById('statusText').textContent = 'Opname bezig…';
+    showToast('🔴 Opname gestart');
+  } catch(err) {
+    showToast('⚠️ Microfoon niet toegestaan: ' + err.message);
+  }
+}
+
+function togglePause() {
+  if (!isRecording) return;
+  isPaused = !isPaused;
+  const btn = document.getElementById('btnPause');
+  if (isPaused) {
+    mediaRecorder?.pause();
+    recognition && recognition.stop();
+    btn.textContent = '▶ Hervat';
+    document.getElementById('statusDot').className = 'status-dot processing';
+    document.getElementById('statusText').textContent = 'Opname gepauzeerd';
+    showToast('⏸ Gepauzeerd');
+  } else {
+    mediaRecorder?.resume();
+    restartRecognition();
+    btn.textContent = '⏸ Pauze';
+    document.getElementById('statusDot').className = 'status-dot active';
+    document.getElementById('statusText').textContent = 'Opname bezig…';
+    showToast('▶ Hervat');
+  }
+}
+
+function stopRecording() {
+  if (!isRecording) return;
+  isRecording = false; isPaused = false;
+  clearInterval(timerInterval);
+  stopRecognitionClean();
+  if (mediaRecorder) {
+    mediaRecorder.stop();
+    mediaRecorder.stream?.getTracks().forEach(t => t.stop());
+    mediaRecorder = null;
+  }
+
+  document.getElementById('btnRecord').textContent = '⏺ Opnemen';
+  document.getElementById('btnRecord').classList.remove('recording');
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnStop').disabled = true;
+  document.getElementById('statusDot').className = 'status-dot';
+  document.getElementById('statusText').textContent = `Opname gestopt — ${formatTime(seconds)}`;
+
+  // Vul eindtijd automatisch in
+  const endTime = new Date().toTimeString().slice(0, 5);
+  if (!document.getElementById('meetingEnd').value) {
+    document.getElementById('meetingEnd').value = endTime;
+  }
+
+  const hasText = transcriptSegments.length > 0;
+  document.getElementById('btnSummarize').disabled = !hasText;
+  document.getElementById('btnClear').disabled = !hasText;
+  showToast('⏹ Opname gestopt');
+}
+
+// ── AI Summary via Claude API ──
+async function generateSummary() {
+  if (!fullTranscript.trim()) { showToast('Geen transcript beschikbaar'); return; }
+  const btn = document.getElementById('btnSummarize');
+  btn.innerHTML = '<span class="spinner"></span> Analyseren…';
+  btn.disabled = true;
+  document.getElementById('statusDot').className = 'status-dot processing';
+  document.getElementById('statusText').textContent = 'Samenvatting genereren met AI…';
+
+  const title = document.getElementById('meetingTitle').value || 'Vergadering';
+  const attendees = document.getElementById('meetingAttendees').value || 'Onbekend';
+  const langMap = { 'nl-NL':'Nederlands', 'en-US':'Engels', 'de-DE':'Duits' };
+  const taalNaam = langMap[selectedLang] || 'Nederlands';
+
+  const prompt = `Je bent een professionele vergadernotulist. Analyseer dit transcript van een vergadering en geef een gestructureerde samenvatting in ${taalNaam}.
+
+Vergadering: "${title}"
+Aanwezigen: ${attendees}
+Transcript:
+${fullTranscript}
+
+Geef je antwoord ALLEEN als JSON (geen markdown, geen uitleg), met dit formaat:
+{
+  "samenvatting": "Korte samenvatting van 3-5 zinnen over de kern van de vergadering.",
+  "beslissingen": ["beslissing 1", "beslissing 2"],
+  "actiepunten": [
+    {"tekst": "Omschrijving van actie", "verantwoordelijke": "Naam of Onbekend"},
+    {"tekst": "Omschrijving van actie", "verantwoordelijke": "Naam of Onbekend"}
+  ],
+  "volgende_stappen": "Eventuele follow-up of volgende vergadering info."
+}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content?.map(c => c.text || '').join('') || '';
+    const clean = raw.replace(/```json|```/gi, '').trim();
+    summaryData = JSON.parse(clean);
+    renderSummary(summaryData);
+    setExportEnabled(true);
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusText').textContent = 'Samenvatting gereed ✓';
+    showToast('✨ Samenvatting gegenereerd!');
+  } catch(err) {
+    document.getElementById('summaryBox').textContent = '⚠️ Fout bij genereren. Controleer je verbinding en probeer opnieuw.';
+    document.getElementById('summaryBox').classList.remove('empty');
+    document.getElementById('statusText').textContent = 'Fout bij AI-aanvraag';
+    showToast('⚠️ Fout: ' + err.message);
+  } finally {
+    btn.innerHTML = '✨ Opnieuw genereren';
+    btn.disabled = false;
+  }
+}
+
+function renderSummary(d) {
+  const box = document.getElementById('summaryBox');
+  box.classList.remove('empty');
+  let txt = d.samenvatting || '';
+  if (d.beslissingen?.length) {
+    txt += '\n\n🔵 Beslissingen:\n' + d.beslissingen.map(b => '• ' + b).join('\n');
+  }
+  if (d.volgende_stappen) txt += '\n\n📅 Volgende stappen: ' + d.volgende_stappen;
+  box.textContent = txt;
+
+  // Action items
+  const list = document.getElementById('actionList');
+  list.innerHTML = '';
+  if (d.actiepunten?.length) {
+    d.actiepunten.forEach((a, i) => {
+      const item = document.createElement('div');
+      item.className = 'action-item';
+      item.innerHTML = `
+        <input type="checkbox" class="action-check" id="ac${i}">
+        <div class="action-text">
+          <label for="ac${i}" style="cursor:pointer;">${escHtml(a.tekst)}</label>
+          ${a.verantwoordelijke && a.verantwoordelijke !== 'Onbekend'
+            ? `<br><span class="action-assignee">👤 ${escHtml(a.verantwoordelijke)}</span>` : ''}
+        </div>`;
+      list.appendChild(item);
+    });
+  } else {
+    list.innerHTML = '<div class="action-placeholder">Geen actiepunten gevonden</div>';
+  }
+}
+
+// ── Export ──
+function setExportEnabled(v) {
+  ['btnPDF','btnWord','btnTxt'].forEach(id => document.getElementById(id).disabled = !v);
+}
+
+function buildNotesText() {
+  const title = document.getElementById('meetingTitle').value || 'Vergadering';
+  const attendees = document.getElementById('meetingAttendees').value || '-';
+  const location = document.getElementById('meetingLocation').value || '-';
+  const meetingDate = document.getElementById('meetingDate').value
+    ? new Date(document.getElementById('meetingDate').value).toLocaleDateString('nl-NL', { weekday:'long', year:'numeric', month:'long', day:'numeric' })
+    : new Date().toLocaleDateString('nl-NL', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  const date = meetingDate;
+  const dur = formatTime(seconds);
+  const langMap = { 'nl-NL':'Nederlands', 'en-US':'Engels', 'de-DE':'Duits' };
+
+  let t = `VERGADERNOTULEN\n${'='.repeat(50)}\n\n`;
+  t += `Titel:       ${title}\n`;
+  t += `Datum:       ${date}\n`;
+  t += `Begintijd:   ${document.getElementById('meetingStart').value || '-'}\n`;
+  t += `Eindtijd:    ${document.getElementById('meetingEnd').value || '-'}\n`;
+  t += `Duur:        ${dur}\n`;
+  t += `Aanwezig:    ${attendees}\n`;
+  t += `Locatie:     ${location}\n`;
+  t += `Taal:        ${langMap[selectedLang]}\n\n`;
+  t += `${'─'.repeat(50)}\nSAMENVATTING\n${'─'.repeat(50)}\n`;
+  t += (summaryData?.samenvatting || document.getElementById('summaryBox').textContent || '-') + '\n\n';
+
+  if (summaryData?.beslissingen?.length) {
+    t += `${'─'.repeat(50)}\nBESSLISSINGEN\n${'─'.repeat(50)}\n`;
+    summaryData.beslissingen.forEach(b => t += `• ${b}\n`);
+    t += '\n';
+  }
+
+  if (summaryData?.actiepunten?.length) {
+    t += `${'─'.repeat(50)}\nACTIEPUNTEN\n${'─'.repeat(50)}\n`;
+    summaryData.actiepunten.forEach((a,i) => {
+      const done = document.getElementById('ac'+i)?.checked ? '[x]' : '[ ]';
+      t += `${done} ${a.tekst}`;
+      if (a.verantwoordelijke && a.verantwoordelijke !== 'Onbekend') t += ` → ${a.verantwoordelijke}`;
+      t += '\n';
+    });
+    t += '\n';
+  }
+
+  if (transcriptSegments.length) {
+    t += `${'─'.repeat(50)}\nVOLLEDIG TRANSCRIPT\n${'─'.repeat(50)}\n`;
+    transcriptSegments.forEach(s => t += `[${s.timestamp}] ${s.text}\n`);
+  }
+  return t;
+}
+
+function exportTxt() {
+  const blob = new Blob([buildNotesText()], { type: 'text/plain;charset=utf-8' });
+  downloadBlob(blob, makeFilename('txt'));
+  showToast('📋 Tekstbestand geëxporteerd');
+}
+
+function exportWord() {
+  const title = document.getElementById('meetingTitle').value || 'Vergadering';
+  const txt = buildNotesText();
+  // Simple RTF-like HTML that Word can open
+  const html = `<html><head><meta charset="utf-8"><style>
+    body{font-family:Calibri,sans-serif;font-size:11pt;line-height:1.6;margin:2.5cm;}
+    h1{font-size:18pt;font-family:Calibri,sans-serif;border-bottom:2px solid #c9a84c;padding-bottom:8px;}
+    h2{font-size:13pt;color:#2d5a8e;margin-top:16pt;}
+    .meta{font-size:10pt;color:#666;margin-bottom:16pt;}
+    pre{font-family:Calibri,sans-serif;white-space:pre-wrap;font-size:10pt;}
+  </style></head><body>
+  <h1>${escHtml(title)}</h1>
+  <pre>${escHtml(txt)}</pre>
+  </body></html>`;
+  const blob = new Blob([html], { type: 'application/msword' });
+  downloadBlob(blob, makeFilename('doc'));
+  showToast('📝 Word-bestand geëxporteerd — importeer in OneNote');
+}
+
+function exportPDF() {
+  const txt = buildNotesText();
+  const title = document.getElementById('meetingTitle').value || 'Vergadering';
+  const w = window.open('', '_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>${escHtml(title)}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=DM+Sans:wght@400;500&family=DM+Mono&display=swap');
+    body{font-family:'DM Sans',sans-serif;font-size:10.5pt;line-height:1.65;margin:2cm 2.5cm;color:#0f0e0c;background:#fff;}
+    h1{font-family:'Playfair Display',serif;font-size:22pt;border-bottom:2px solid #c9a84c;padding-bottom:8px;margin-bottom:8px;}
+    pre{font-family:'DM Mono',monospace;font-size:9pt;white-space:pre-wrap;background:#f5f0e8;padding:16px;border-radius:6px;border-left:3px solid #c9a84c;}
+    @media print{body{margin:1.5cm;}pre{background:#f9f6f0;}}
+  </style></head><body>
+  <h1>${escHtml(title)}</h1>
+  <pre>${escHtml(txt)}</pre>
+  <script>window.onload=function(){window.print();}<\/script>
+  </body></html>`);
+  w.document.close();
+  showToast('📄 PDF: sla op als PDF in het afdrukvenster');
+}
+
+function makeFilename(ext) {
+  const t = (document.getElementById('meetingTitle').value || 'vergadering')
+    .toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+  const d = new Date().toISOString().slice(0,10);
+  return `notulen-${t}-${d}.${ext}`;
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── PWA: Generate app icon via canvas ──
+function generateIcon(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  // Background
+  ctx.fillStyle = '#0f0e0c';
+  roundRect(ctx, 0, 0, size, size, size * 0.22);
+  ctx.fill();
+  // Gold accent bar
+  ctx.fillStyle = '#c9a84c';
+  ctx.fillRect(size*0.15, size*0.72, size*0.7, size*0.06);
+  // Letter N
+  ctx.fillStyle = '#f5f0e8';
+  ctx.font = `bold ${size*0.52}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('N', size/2, size*0.46);
+  return c.toDataURL('image/png');
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// Set apple-touch-icon
+const icon180 = generateIcon(180);
+document.getElementById('appleTouchIcon').href = icon180;
+
+// Inline manifest
+const icon512 = generateIcon(512);
+const manifest = {
+  name: 'NoteScribe — Vergadernotities',
+  short_name: 'NoteScribe',
+  description: 'Professionele meeting notuleringsapp',
+  start_url: '.',
+  display: 'standalone',
+  background_color: '#f5f0e8',
+  theme_color: '#0f0e0c',
+  orientation: 'portrait-primary',
+  icons: [
+    { src: icon180, sizes: '180x180', type: 'image/png' },
+    { src: icon512, sizes: '512x512', type: 'image/png' }
+  ]
+};
+const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+document.getElementById('manifestLink').href = URL.createObjectURL(manifestBlob);
+
+// ── iOS Install Banner ──
+function isIOS() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+function isInStandaloneMode() {
+  return window.navigator.standalone === true;
+}
+function dismissBanner() {
+  document.getElementById('installBanner').classList.remove('visible');
+  sessionStorage.setItem('bannerDismissed', '1');
+}
+
+if (isIOS() && !isInStandaloneMode() && !sessionStorage.getItem('bannerDismissed')) {
+  document.getElementById('installBanner').classList.add('visible');
+}
+
+// ── Service Worker (offline support) ──
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'notescribe-v1';
+    const ASSETS = [location.href];
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+}
+</script>
+</body>
+</html>
